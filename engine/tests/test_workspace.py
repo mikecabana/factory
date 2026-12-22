@@ -189,10 +189,10 @@ class PackageTest(unittest.TestCase):
         for path in manifest['extensions'] + manifest['skills']:
             self.assertTrue((PACKAGE / path).exists(), path)
         entries = [*PACKAGE.glob('skills/*/SKILL.md'), *PACKAGE.glob('adapters/pi/skills/*/SKILL.md')]
-        self.assertEqual(len(entries), 9)
+        self.assertEqual(len(entries), 10)
         for path in entries:
             text = path.read_text()
             self.assertIn(f'name: {path.parent.name}\n', text)
-            self.assertIn('`factory guide`', text)
+            self.assertIn('`factory dashboard`' if path.parent.name == 'dashboard' else '`factory guide`', text)
             # `check` runs arbitrary commands, so no skill may pre-approve the whole CLI.
             self.assertNotRegex(text, r'Bash\(factory \*\)|Bash\(factory:|Bash\(factory check')

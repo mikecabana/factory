@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7f6,#141716);--card:light-dark(#fff,#1d2120);--line:light-dark(#dce0de,#323836);--text:light-dark(#18201d,#e8edea);--dim:light-dark(#5b6762,#9aa6a1);--go:light-dark(#0b6e4f,#4cc79a);--wait:light-dark(#8a5a00,#e3b04b);--bad:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif}
+main,header{max-width:1100px;margin:auto;padding:0 20px}
+header{padding-top:28px;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}
+h1{font-size:24px;margin:0}h2{font-size:16px;margin:32px 0 10px}h2 span,.dim{color:var(--dim);font-weight:400}
+h3{font-size:13px;margin:16px 0 4px;color:var(--dim)}
+#live{margin-left:auto;font-size:13px;color:var(--dim)}#live.bad{color:var(--bad)}
+#now{font-size:18px;margin:12px 0 0}
+#counts{display:flex;flex-wrap:wrap;gap:6px 28px;margin:18px 0 0;padding:0}
+#counts div{display:flex;flex-direction:row-reverse;gap:6px}#counts dt{color:var(--dim)}#counts dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:0 0 8px}
+summary{list-style:none;cursor:pointer;padding:12px 14px;border-radius:8px}
+summary::-webkit-details-marker{display:none}
+summary:focus-visible,a:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.top{display:flex;gap:12px;align-items:baseline;justify-content:space-between}
+.title{font-weight:600;overflow-wrap:anywhere}.state{white-space:nowrap;font-size:13px;color:var(--dim)}
+.steps{display:flex;gap:4px;margin:10px 0 6px}
+.steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.steps i.done{background:var(--go)}.steps i.here{background:var(--wait)}.blocked .steps i.here{background:var(--bad)}
+.meta{font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:2px 14px}
+.passed{color:var(--go)}.failed,.reason{color:var(--bad)}.pending{color:var(--wait)}
+.reason{margin:6px 0 0;font-size:14px;overflow-wrap:anywhere}
+.body{padding:0 14px 14px;border-top:1px solid var(--line)}
+.body ul,.body ol{margin:0;padding-left:20px}.body li{overflow-wrap:anywhere;margin:2px 0}
+code{font:13px ui-monospace,monospace}a{color:var(--go)}
+.empty{color:var(--dim);margin:0}
+</style>
+<header><h1 id="project">Factory</h1><span id="mode" class="dim"></span><span id="live" role="status">Connecting…</span></header>
+<main><p id="now"></p><dl id="counts"></dl><div id="groups"></div></main>
+<script>
+const STEPS = ['Queued', 'Building', 'Checking', 'Reviewing', 'Pull request', 'Done'];
+const STEP = {discovered:0, qualified:0, ready:0, active:1, verifying:2, reviewing:3, delivered:4, awaiting_review:4, awaiting_merge:4, merged:4, completed:5, closed:5};
+const LABEL = {discovered:'Needs qualifying', qualified:'Qualified', ready:'Ready', active:'Building', verifying:'Running checks', reviewing:'In review', delivered:'PR open', awaiting_review:'Awaiting PR review', awaiting_merge:'Ready to merge', merged:'Merged, confirming', completed:'Completed', closed:'Closed without post-merge proof', blocked:'Blocked', rejected:'Rejected', cancelled:'Cancelled'};
+const GROUPS = [
+  ['Blocked', ['blocked'], null],
+  ['In progress', ['active', 'verifying', 'reviewing'], 'Nothing is being built.'],
+  ['Pull requests', ['delivered', 'awaiting_review', 'awaiting_merge', 'merged'], null],
+  ['Queue', ['ready', 'qualified', 'discovered'], 'The queue is empty.'],
+  ['Done', ['completed', 'closed'], null],
+  ['Dropped', ['rejected', 'cancelled'], null],
+];
+const $ = id => document.getElementById(id);
+// Ledger text is untrusted: it only ever becomes text nodes.
+const el = (tag, cls, ...kids) => { const n = document.createElement(tag); if (cls) n.className = cls; n.append(...kids.filter(k => k != null)); return n; };
+const open = new Set();
+let last = '';
+
+function section(title, items, tag = 'ul') {
+  return items.length ? [el('h3', '', title), el(tag, '', ...items.map(i => i instanceof Node && i.tagName === 'LI' ? i : el('li', '', i)))] : [];
+}
+function pullRequest(d) {
+  if (!d) return [];
+  const web = /^https:\/\//.test(d.url);
+  const link = el(web ? 'a' : 'span', '', d.url);
+  if (web) { link.href = d.url; link.target = '_blank'; link.rel = 'noreferrer'; }
+  return section('Pull request, as last synced', [link, ...[['CI', d.ci], ['Approval', d.approval], ['Conflicts clear', d.conflicts_clear], ['Post-merge checks', d.post_merge]]
+    .map(([name, value]) => el('li', '', name + ': ', el('span', value, value)))]);
+}
+function card(t, running, local) {
+  const blocked = t.status === 'blocked', here = STEP[t.stage], finished = here === 5;
+  const node = el('details', blocked ? 'blocked' : '');
+  node.open = open.has(t.id);
+  node.addEventListener('toggle', () => node.open ? open.add(t.id) : open.delete(t.id));
+  const head = el('summary', '', el('div', 'top', el('span', 'title', t.title), el('span', 'state', LABEL[t.status])));
+  if (here !== undefined && !finished) {
+    const steps = STEPS.filter(s => !local || s !== 'Pull request'), at = steps.indexOf(STEPS[here]);
+    const bar = el('div', 'steps', ...steps.map((_, i) => el('i', i < at ? 'done' : i === at ? 'here' : '')));
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', `Step ${at + 1} of ${steps.length}: ${STEPS[here]}`);
+    head.append(bar);
+  }
+  const ran = t.checks.filter(c => c.exit !== null), bad = ran.filter(c => c.exit !== 0).length;
+  const given = t.reviews.filter(r => r.result).length, issues = t.findings.filter(f => f.status === 'open').length;
+  if (STEP[t.status] !== undefined && !finished || blocked) head.append(el('div', 'meta',
+    el('span', '', `P${t.priority} ${t.kind}, ${t.risk} risk`),
+    el('span', bad ? 'failed' : ran.length === t.checks.length ? 'passed' : '', bad ? `${bad} checks failed` : `${ran.length}/${t.checks.length} checks passed`),
+    t.reviews.length ? el('span', given === t.reviews.length ? 'passed' : '', `${given}/${t.reviews.length} reviews`) : null,
+    issues ? el('span', 'failed', `${issues} open findings`) : null,
+    running ? el('span', 'pending', 'check running or interrupted') : null));
+  if (blocked) head.append(el('p', 'reason', t.history.findLast(e => e.action === 'blocked')?.reason ?? ''));
+  node.append(head, el('div', 'body', el('p', '', t.objective),
+    ...section('Acceptance criteria', t.criteria.map(c => el('li', '', c.text, c.evidence ? el('div', 'dim', c.evidence) : null))),
+    ...section('Checks', t.checks.map(c => el('li', '', el('span', c.exit === null ? 'dim' : c.exit ? 'failed' : 'passed', c.exit === null ? 'Not run' : c.exit ? `Failed (${c.exit})` : 'Passed'), ' ', c.name, ' ', el('code', 'dim', c.command.join(' '))))),
+    ...section('Reviews', t.reviews.map(r => el('li', '', r.role + ': ', el('span', 'dim', r.result ?? 'not done')))),
+    ...section('Findings', t.findings.map(f => `${f.classification} (${f.status}): ${f.claim ?? f.id}`)),
+    ...pullRequest(t.delivery),
+    ...section('Waiting on', t.dependencies),
+    ...section('Details', [`ID: ${t.id}`, `Source: ${t.source}`, `Scope: ${t.scope.join(', ')}`, `Created: ${new Date(t.created).toLocaleString()}`, ...(t.branch ? [`Branch: ${t.branch}`] : [])]),
+    ...section('History', t.history.map(e => el('li', '', el('b', '', LABEL[e.action] ?? e.action), ' ', el('span', 'dim', e.reason))), 'ol')));
+  return node;
+}
+function render(s) {
+  const byId = Object.fromEntries(s.tasks.map(t => [t.id, t])), pick = s.selection;
+  document.title = `${s.project} · Factory`;
+  $('project').textContent = s.project;
+  $('mode').textContent = s.mode.replace('_', ' ') + (s.local_only ? ', local only' : '') + `, v${s.version}`;
+  const next = byId[pick.next], resume = byId[pick.resume], busy = s.tasks.some(t => ['active', 'verifying', 'reviewing'].includes(t.status));
+  $('now').textContent = next ? `Next up: ${next.title}` : resume ? `Needs attention: ${resume.title}` : busy ? 'Work in progress.' : 'Idle. Nothing is ready to start.';
+  const m = s.metrics;
+  $('counts').replaceChildren(...[['completed', m.completed], ['PRs opened', m.prs_opened], ['PRs merged', m.prs_merged], ['blocked', m.blocked], ['failed checks', m.failed_checks], ['retries', m.implementation_retries]]
+    .map(([k, v]) => el('div', '', el('dt', '', k), el('dd', '', String(v)))));
+  const focused = document.activeElement?.closest?.('details')?.dataset.id;
+  $('groups').replaceChildren(...GROUPS.flatMap(([name, states, empty]) => {
+    const list = s.tasks.filter(t => states.includes(t.status)).sort((a, b) => name === 'Done' || name === 'Dropped' ? b.created.localeCompare(a.created) : a.priority - b.priority || a.created.localeCompare(b.created));
+    if (!list.length && !empty) return [];
+    const cards = list.map(t => { const c = card(t, s.running.includes(t.id), s.local_only); c.dataset.id = t.id; return c; });
+    return [el('h2', '', name + ' ', el('span', '', list.length ? String(list.length) : '')), ...(list.length ? cards : [el('p', 'empty', empty)])];
+  }));
+  if (focused) document.querySelector(`details[data-id="${CSS.escape(focused)}"] summary`)?.focus({preventScroll: true});
+}
+async function tick() {
+  let text = 'Live', bad = false;
+  try {
+    const response = await fetch('state'), body = await response.text();
+    if (!response.ok) throw new Error(JSON.parse(body).error);
+    if (body !== last) { render(JSON.parse(body)); last = body; }
+  } catch (error) {
+    bad = true;
+    text = error instanceof TypeError ? 'Disconnected. The dashboard has stopped.' : `Cannot read the factory: ${error.message}`;
+  }
+  if ($('live').textContent !== text) $('live').textContent = text;
+  $('live').className = bad ? 'bad' : '';
+  setTimeout(tick, document.hidden ? 15000 : 2000);
+}
+tick();
+</script>
+</html>

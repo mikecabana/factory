@@ -1,8 +1,9 @@
 {
   "name": "factory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A software factory for coding agents: evidence-gated tasks, adversarial review and bounded autonomy.",
   "author": { "name": "Mike Cabana", "url": "https://github.com/mikecabana" },
+  "license": "MIT",
   "homepage": "https://github.com/mikecabana/factory",
   "repository": "https://github.com/mikecabana/factory"
 }

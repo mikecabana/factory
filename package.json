@@ -1,7 +1,8 @@
 {
   "name": "@mikecabana/factory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "license": "MIT",
   "description": "A software factory for coding agents: evidence-gated tasks, adversarial review and bounded autonomy.",
   "homepage": "https://github.com/mikecabana/factory",
   "repository": { "type": "git", "url": "git+https://github.com/mikecabana/factory.git" },

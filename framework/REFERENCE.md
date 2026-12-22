@@ -24,6 +24,10 @@ factory next
 
 One canonical workspace per project. `repository` selects the linked worktree relative to the primary checkout. Use the confirmed remote base revision for new worktrees (the local base branch in local-only mode). Include repo identity in evidence and issue references. Record provider exceptions and repo-specific decisions in knowledge. Discovery also works in empty and non-Git directories; implementation claims require an isolated Git checkout with a baseline commit. Do not create a product or commit unattended just to enable claims.
 
+## Dashboard
+
+`factory dashboard [PORT]` serves a read-only progress page on `127.0.0.1` until stopped, and prints its private URL as JSON. It shows recorded state: pull request and CI values are from the last `sync`, not live. It never writes, takes the ledger lock, runs Git or calls a provider, so it is safe to leave open while agents work. Nothing depends on it.
+
 ## Updates
 
 `requires` in `config.yaml` is the version range the owner accepts. Every workspace command stops, without writing, when the installed version is outside it. Compatible updates need no project change. For others the owner reviews `CHANGELOG.md`, finishes or records active work, and edits the range. Agents never edit it to get past the check.

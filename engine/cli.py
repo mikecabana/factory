@@ -16,6 +16,7 @@ USAGE = '''Usage: factory [--workspace PATH] COMMAND [ARGS]
   guide [NAME | --list]   print the operating contract, or a named guide
   version                 print the installed version
   init [PRESET]           set up this project: supervised (default), github or local
+  dashboard [PORT]        serve a read-only progress page on this machine until stopped
 
 Workspace commands: ''' + ' '.join(name for name in ARGS if name != 'init') + '''
 Details: factory guide REFERENCE'''
@@ -62,6 +63,12 @@ def main(argv):
         workspace.require(len(args) <= 1, 'use init [PRESET]')
         workspace.require(not home, f'already initialized at {home}; the owner edits config.yaml')
         home, args = workspace.create(start, args[0] if args else 'supervised'), []
+    if command == 'dashboard':
+        workspace.require(home, 'no factory workspace here; run: factory init')
+        workspace.require(len(args) <= 1 and all(x.isdecimal() and int(x) < 65536 for x in args), 'use dashboard [PORT]')
+        import dashboard
+        dashboard.serve(home, int(args[0]) if args else 0)
+        return 0
     if command == 'discover' and not home:
         workspace.require(not args, 'discover takes no arguments')
         result = discover(workspace.primary_root(start.resolve(strict=True)) or start)

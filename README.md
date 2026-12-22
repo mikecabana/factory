@@ -42,6 +42,7 @@ Open your project and set it up once:
 | Check open PRs | `/factory review` | `/factory:review` |
 | Improve something | `/factory improve` | `/factory:improve` |
 | Learn from history | `/factory retrospective` | `/factory:retrospective` |
+| Watch progress | `/factory dashboard` | `/factory:dashboard` |
 
 You can also just ask: "run the factory on issue 12".
 
@@ -52,6 +53,10 @@ Setup asks you to pick a preset:
 | `supervised` | Work and verify locally. You publish. |
 | `github` | Also push `factory/` branches and open or update pull requests. You merge. |
 | `local` | Finish reviewed work on a local branch, with no remote. |
+
+### Dashboard
+
+The dashboard is optional. It opens a page on your machine that follows the work as it happens: what is being built, which checks and reviews have passed, what is blocked and why. It is read-only, and nothing leaves your computer. Pull request details are as of the factory's last sync. In Pi it closes with your session; in Claude Code, ask it to stop the dashboard.
 
 ## What lives in your project
 
@@ -74,13 +79,17 @@ The engine and built-in instructions stay in the plugin. An update never edits t
 |---|---|---|
 | Update | `pi update git:github.com/mikecabana/factory` | `claude plugin marketplace update mikecabana && claude plugin update factory@mikecabana` |
 | Automatic | No | Off by default. Turn it on under `/plugin` → Marketplaces. |
-| Pin a release | `pi install git:github.com/mikecabana/factory@v0.1.0` | `claude plugin marketplace add mikecabana/factory#v0.1.0` |
+| Pin a release | `pi install git:github.com/mikecabana/factory@v0.2.0` | `claude plugin marketplace add mikecabana/factory#v0.2.0` |
 
-`requires` in `config.yaml` records the versions your project accepts, for example `>=0.1.0,<0.2.0`. Outside that range every workspace command stops without writing anything. To accept a newer release, read the [changelog](CHANGELOG.md) and edit the range.
+`requires` in `config.yaml` records the versions your project accepts, for example `>=0.2.0,<0.3.0`. Outside that range every workspace command stops without writing anything. To accept a newer release, read the [changelog](CHANGELOG.md) and edit the range.
 
 ## Limits
 
 The factory guides and checks an agent; it is not a security sandbox. Real enforcement comes from your harness permissions, credentials and branch protection.
+
+## License
+
+[MIT](LICENSE)
 
 ## Develop
 

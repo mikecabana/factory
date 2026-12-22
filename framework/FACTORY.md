@@ -25,6 +25,7 @@ This contract and its guides ship with the installed plugin. Open any linked gui
 | Set up / Init | Only on request. Run `factory discover`, summarize what it shows, explain the presets (`supervised`, `github`, `local`) and ask the owner to choose. Run `factory init PRESET`, record verified project facts in `knowledge/`, then show the files for review. Do not touch product code, CI or `AGENTS.md`. |
 | Run factory / Continue | One cycle above; recover existing work first. |
 | What's next? / Status | Read-only selection or report current, eligible, blocked, PR/feedback/CI, completed, measured improvements and decisions. No claims. |
+| Dashboard | Only on request. Start `factory dashboard` as a background process, give the user its URL and say how to stop it. It is read-only; never treat it as evidence. |
 | Investigate | Evidence and qualification only; no implementation. |
 | Improve / Improve factory | One qualifying software / factory improvement respectively; respect higher-priority work, never force a candidate. |
 | Assess CI | CI Strategist assesses applicable tiers; propose strategy, await owner approval before initial adoption. |
