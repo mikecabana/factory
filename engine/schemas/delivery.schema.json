@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "url": {"type": "string", "pattern": "\\S"},
+    "branch": {"type": "string", "pattern": "\\S"},
+    "head": {"type": "string", "pattern": "^[a-f0-9]{40,64}$"},
+    "base": {"type": "string", "pattern": "\\S"},
+    "state": {"enum": ["OPEN", "CLOSED", "MERGED"]},
+    "ci": {"enum": ["passed", "pending", "failed", "unavailable"]},
+    "approval": {"enum": ["passed", "pending", "failed", "unavailable"]},
+    "conflicts_clear": {"enum": ["passed", "pending", "failed", "unavailable"]},
+    "protection": {"enum": ["passed", "pending", "failed", "unavailable"]},
+    "merged_by": {"anyOf": [{"type": "string", "pattern": "\\S"}, {"type": "null"}]},
+    "merge_commit": {"anyOf": [{"type": "string", "pattern": "^[a-f0-9]{40,64}$"}, {"type": "null"}]},
+    "post_merge": {"enum": ["passed", "pending", "failed", "unavailable"]},
+    "source": {"type": "string", "pattern": "\\S"}
+  },
+  "additionalProperties": false,
+  "required": ["url", "branch", "head", "base", "state", "ci", "approval", "conflicts_clear", "protection", "merge_commit", "post_merge", "source"]
+}

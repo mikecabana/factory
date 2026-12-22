@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {"const": 1},
+    "requires": {"type": "string", "pattern": "^(>=|<=|==|>|<)\\d+\\.\\d+\\.\\d+(,(>=|<=|==|>|<)\\d+\\.\\d+\\.\\d+)*$"},
+    "mode": {"enum": ["supervised", "autonomous", "fully_autonomous"]},
+    "execution": {
+      "type": "object",
+      "properties": {
+        "max_active_tasks": {"type": "integer", "minimum": 1},
+        "max_open_pull_requests": {"type": "integer", "minimum": 1},
+        "max_tasks_per_run": {"type": "integer", "minimum": 1},
+        "max_implementation_retries": {"type": "integer", "minimum": 0},
+        "max_challenge_rounds": {"type": "integer", "minimum": 1},
+        "max_review_iterations": {"type": "integer", "minimum": 1},
+        "max_ci_retries": {"type": "integer", "minimum": 0},
+        "discovery_budget_minutes": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": false,
+      "required": ["max_active_tasks", "max_open_pull_requests", "max_tasks_per_run", "max_implementation_retries", "max_challenge_rounds", "max_review_iterations", "max_ci_retries", "discovery_budget_minutes"]
+    },
+    "retrospective_interval": {"type": "integer", "minimum": 1},
+    "delivery": {
+      "type": "object",
+      "properties": {
+        "provider": {"enum": ["auto", "github", "manual"]},
+        "branch_prefix": {"const": "factory/"},
+        "base_branch": {"type": "string", "pattern": "\\S"},
+        "local_only": {"type": "boolean"},
+        "merge": {"type": "boolean"},
+        "owner_authorization": {"anyOf": [{"type": "string", "pattern": "\\S"}, {"type": "null"}]},
+        "owner_merge": {"anyOf": [{"type": "null"}, {
+          "type": "object",
+          "properties": {
+            "mergers": {"type": "array", "items": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$"}, "minItems": 1, "uniqueItems": true},
+            "required_checks": {"type": "array", "items": {"type": "string", "pattern": "\\S"}, "minItems": 1, "uniqueItems": true}
+          },
+          "additionalProperties": false,
+          "required": ["mergers", "required_checks"]
+        }]},
+        "close_unverifiable": {"type": "array", "items": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"}, "uniqueItems": true},
+        "merge_categories": {
+          "type": "array",
+          "items": {"enum": ["docs", "bug", "improvement", "performance"]},
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "create_branch": {"type": "boolean"},
+            "commit": {"type": "boolean"},
+            "push_feature_branch": {"type": "boolean"},
+            "open_pull_request": {"type": "boolean"},
+            "update_pull_request": {"type": "boolean"},
+            "address_review_feedback": {"type": "boolean"},
+            "resolve_straightforward_conflicts": {"type": "boolean"},
+            "force_push": {"const": false},
+            "push_protected_branch": {"const": false},
+            "modify_branch_protection": {"const": false}
+          },
+          "additionalProperties": false,
+          "required": ["create_branch", "commit", "push_feature_branch", "open_pull_request", "update_pull_request", "address_review_feedback", "resolve_straightforward_conflicts", "force_push", "push_protected_branch", "modify_branch_protection"]
+        }
+      },
+      "additionalProperties": false,
+      "required": ["provider", "branch_prefix", "base_branch", "local_only", "merge", "owner_authorization", "merge_categories", "permissions"]
+    },
+    "policy": {
+      "const": {
+        "deterministic_first": true,
+        "progressive_context": true,
+        "stop_when_idle": true,
+        "adaptive_delegation": true,
+        "sequential_fallback": true,
+        "centralized_user_interaction": true,
+        "evidence_required": true,
+        "speculative_work": false,
+        "require_passing_ci": true,
+        "require_human_approval": true,
+        "require_applicable_adversarial_review": true,
+        "approval_required": ["initial_ci", "new_dependencies", "infrastructure", "destructive_operations", "production_deployment", "irreversible_migrations", "breaking_public_contracts", "paid_services", "material_product_decisions"],
+        "evolution": {
+          "separate_pull_requests": true,
+          "require_evolution_critic": true,
+          "require_replay": true,
+          "allow_governance_modification": false,
+          "allow_permission_expansion": false,
+          "allow_quality_gate_reduction": false
+        }
+      }
+    }
+  },
+  "additionalProperties": false,
+  "required": ["version", "mode", "execution", "retrospective_interval", "delivery", "policy"]
+}

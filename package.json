@@ -1,0 +1,15 @@
+{
+  "name": "@mikecabana/factory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A software factory for coding agents: evidence-gated tasks, adversarial review and bounded autonomy.",
+  "homepage": "https://github.com/mikecabana/factory",
+  "repository": { "type": "git", "url": "git+https://github.com/mikecabana/factory.git" },
+  "type": "module",
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./adapters/pi/index.ts"],
+    "skills": ["./adapters/pi/skills"]
+  },
+  "peerDependencies": { "@earendil-works/pi-coding-agent": "*" }
+}

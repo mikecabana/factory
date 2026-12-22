@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "discovered": {"type": "integer", "minimum": 0},
+    "completed": {"type": "integer", "minimum": 0},
+    "blocked": {"type": "integer", "minimum": 0},
+    "implementation_retries": {"type": "integer", "minimum": 0},
+    "review_iterations": {"type": "integer", "minimum": 0},
+    "ci_retries": {"type": "integer", "minimum": 0},
+    "challenges": {"type": "integer", "minimum": 0},
+    "failed_checks": {"type": "integer", "minimum": 0},
+    "prs_opened": {"type": "integer", "minimum": 0},
+    "prs_merged": {"type": "integer", "minimum": 0},
+    "owner_merges": {"type": "integer", "minimum": 0},
+    "closed": {"type": "integer", "minimum": 0},
+    "verified_improvements": {"type": "integer", "minimum": 0}
+  },
+  "additionalProperties": false,
+  "required": ["discovered", "completed", "blocked", "implementation_retries", "review_iterations", "ci_retries", "challenges", "failed_checks", "prs_opened", "prs_merged", "verified_improvements"]
+}

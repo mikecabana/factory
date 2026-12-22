@@ -1,0 +1,12 @@
+{
+  "name": "mikecabana",
+  "description": "Mike Cabana's coding-agent plugins",
+  "owner": { "name": "Mike Cabana", "url": "https://github.com/mikecabana" },
+  "plugins": [
+    {
+      "name": "factory",
+      "source": "./",
+      "description": "A software factory for coding agents: evidence-gated tasks, adversarial review and bounded autonomy."
+    }
+  ]
+}

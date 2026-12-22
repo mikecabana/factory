@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"},
+    "agent": {"type": "string", "pattern": "\\S"},
+    "classification": {"enum": ["BLOCKER", "MAJOR", "MINOR", "HYPOTHESIS", "PREFERENCE"]},
+    "claim": {"type": "string", "pattern": "\\S"},
+    "evidence": {"type": "array", "items": {"type": "string", "pattern": "\\S"}, "minItems": 0, "uniqueItems": true},
+    "consequence": {"type": "string", "pattern": "\\S"},
+    "reproduction": {"type": "string", "pattern": "\\S"},
+    "resolution_criteria": {"type": "string", "pattern": "\\S"},
+    "status": {"enum": ["open", "resolved", "dismissed", "accepted"]},
+    "resolution": {"anyOf": [{"type": "string", "pattern": "\\S"}, {"type": "null"}]}
+  },
+  "additionalProperties": false,
+  "required": ["id", "agent", "classification", "claim", "evidence", "consequence", "reproduction", "resolution_criteria", "status", "resolution"]
+}

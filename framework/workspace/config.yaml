@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "mode": "supervised",
+  "execution": {
+    "max_active_tasks": 2,
+    "max_open_pull_requests": 3,
+    "max_tasks_per_run": 1,
+    "max_implementation_retries": 2,
+    "max_challenge_rounds": 2,
+    "max_review_iterations": 3,
+    "max_ci_retries": 2,
+    "discovery_budget_minutes": 15
+  },
+  "retrospective_interval": 10,
+  "delivery": {
+    "provider": "auto",
+    "base_branch": "auto",
+    "branch_prefix": "factory/",
+    "local_only": false,
+    "merge": false,
+    "owner_merge": null,
+    "owner_authorization": null,
+    "close_unverifiable": [],
+    "merge_categories": [],
+    "permissions": {
+      "create_branch": true,
+      "commit": true,
+      "push_feature_branch": true,
+      "open_pull_request": true,
+      "update_pull_request": true,
+      "address_review_feedback": true,
+      "resolve_straightforward_conflicts": true,
+      "force_push": false,
+      "push_protected_branch": false,
+      "modify_branch_protection": false
+    }
+  },
+  "policy": {
+    "deterministic_first": true,
+    "progressive_context": true,
+    "stop_when_idle": true,
+    "adaptive_delegation": true,
+    "sequential_fallback": true,
+    "centralized_user_interaction": true,
+    "evidence_required": true,
+    "speculative_work": false,
+    "require_passing_ci": true,
+    "require_human_approval": true,
+    "require_applicable_adversarial_review": true,
+    "approval_required": [
+      "initial_ci",
+      "new_dependencies",
+      "infrastructure",
+      "destructive_operations",
+      "production_deployment",
+      "irreversible_migrations",
+      "breaking_public_contracts",
+      "paid_services",
+      "material_product_decisions"
+    ],
+    "evolution": {
+      "separate_pull_requests": true,
+      "require_evolution_critic": true,
+      "require_replay": true,
+      "allow_governance_modification": false,
+      "allow_permission_expansion": false,
+      "allow_quality_gate_reduction": false
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "outcome": {"enum": ["accepted", "rejected", "inconclusive"]},
+    "reason": {"type": "string", "pattern": "\\S"},
+    "source": {"type": "string", "pattern": "\\S"}
+  },
+  "additionalProperties": false,
+  "required": ["outcome", "reason", "source"]
+}

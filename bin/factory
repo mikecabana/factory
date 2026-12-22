@@ -1,0 +1,20 @@
+#!/bin/sh
+# Run the engine with an interpreter that has jsonschema, without touching the project's environment.
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in /*) self=$link ;; *) self=$(dirname "$self")/$link ;; esac
+done
+root=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd -P) || exit 2
+cli=$root/engine/cli.py
+
+if python3 "$cli" version >/dev/null 2>&1; then
+  exec python3 "$cli" "$@"
+fi
+if command -v uv >/dev/null 2>&1; then
+  FACTORY_CALLER_PATH=$PATH FACTORY_CALLER_VENV=${VIRTUAL_ENV-}
+  export FACTORY_CALLER_PATH FACTORY_CALLER_VENV
+  exec uv run --quiet --project "$root" --no-project --python '>=3.10' --with 'jsonschema>=4.10,<5' python "$cli" "$@"
+fi
+echo "factory needs uv (https://docs.astral.sh/uv/), or Python 3.10+ with jsonschema: python3 -m pip install 'jsonschema>=4.10,<5'" >&2
+exit 2

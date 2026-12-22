@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "description": {"type": "string", "pattern": "\\S"},
+    "source": {"type": "string", "pattern": "\\S"},
+    "reproduction": {"type": "string", "pattern": "\\S"},
+    "baseline": {"type": "string", "pattern": "\\S"},
+    "impact": {"type": "string", "pattern": "\\S"},
+    "change": {"type": "string", "pattern": "\\S"},
+    "expected_outcome": {"type": "string", "pattern": "\\S"}
+  },
+  "additionalProperties": false,
+  "required": ["description", "source", "reproduction", "baseline", "impact", "change", "expected_outcome"]
+}

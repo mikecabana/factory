@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "summary": {"type": "string", "pattern": "\\S"},
+    "criteria": {"type": "object", "additionalProperties": {"type": "string", "pattern": "\\S"}},
+    "reviews": {"type": "object", "additionalProperties": {"type": "string", "pattern": "\\S"}},
+    "scope_verified": {"type": "boolean"},
+    "limitations": {"type": "array", "items": {"type": "string", "pattern": "\\S"}, "minItems": 0, "uniqueItems": true},
+    "findings": {"type": "array", "items": {"type": "object"}, "minItems": 0, "uniqueItems": true},
+    "environment": {"type": "string", "pattern": "\\S"},
+    "comparison": {"type": "string", "pattern": "\\S"},
+    "decision": {"type": "object"}
+  },
+  "additionalProperties": false,
+  "required": ["summary", "criteria", "reviews", "scope_verified", "limitations", "findings", "environment", "comparison", "decision"]
+}
