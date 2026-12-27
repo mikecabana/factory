@@ -79,7 +79,7 @@ The engine and built-in instructions stay in the plugin. An update never edits t
 |---|---|---|
 | Update | `pi update git:github.com/mikecabana/factory` | `claude plugin marketplace update mikecabana && claude plugin update factory@mikecabana` |
 | Automatic | No | Off by default. Turn it on under `/plugin` → Marketplaces. |
-| Pin a release | `pi install git:github.com/mikecabana/factory@v0.2.0` | `claude plugin marketplace add mikecabana/factory#v0.2.0` |
+| Pin a release | `pi install git:github.com/mikecabana/factory@v0.2.1` | `claude plugin marketplace add mikecabana/factory#v0.2.1` |
 
 `requires` in `config.yaml` records the versions your project accepts, for example `>=0.2.0,<0.3.0`. Outside that range every workspace command stops without writing anything. To accept a newer release, read the [changelog](CHANGELOG.md) and edit the range.
 
