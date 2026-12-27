@@ -11,6 +11,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 SCHEMAS = Path(__file__).resolve().parent / 'schemas'
 ACTIVE = {'active', 'verifying', 'reviewing'}
 PR = {'delivered', 'awaiting_review', 'awaiting_merge'}
+CHECKOUT = {'revision_verified', 'conventional_commits', 'unauthorized_changes'}  # gates read from the task's checkout
 FINAL = {'completed', 'closed', 'cancelled', 'rejected'}
 DONE = {'completed', 'closed'}  # merged work; closed lacks post-merge proof by owner decision
 EDGES = {
@@ -193,6 +194,25 @@ def passed(value):
     return 'passed' if value else 'failed'
 
 
+def stage(t):
+    """Current status, or the status a blocked task was paused from."""
+    if t['status'] != 'blocked':
+        return t['status']
+    return next((x['action'][6:] for x in reversed(t['history']) if x['action'].startswith('pause:')), None)
+
+
+def rewritten(t, cfg, record):
+    """Whether record is an owner's merge of a head other than the verified revision, approved by exact SHA in config.
+
+    Only for tasks that already passed the delivery gates. It accepts an observed merge; it proves nothing about the new head.
+    """
+    policy = owner_merge(cfg)
+    return bool(policy and record and t['revision'] and record['head'] != t['revision']
+                and record['head'] == cfg['delivery'].get('accept_rewritten_heads', {}).get(t['id'])
+                and record['state'] == 'MERGED' and record['merge_commit']
+                and record.get('merged_by') in policy['mergers'] and stage(t) in PR | {'merged'})
+
+
 def gates(t, cfg, snap, base):
     r, d = t['report'] or {}, t['delivery'] or {}
     local = cfg['delivery']['local_only']
@@ -222,7 +242,8 @@ def gates(t, cfg, snap, base):
     delivery = dict(branch_scope_verified=passed(expected),
                     delivery_authorized=passed(t['authorization']['outcome'] == 'accepted'),
                     pull_request=passed(d.get('state') in ('OPEN', 'MERGED') and d.get('branch') == branch
-                                        and d.get('head') == revision and d.get('base') == base))
+                                        and (d.get('head') == revision or rewritten(t, cfg, t['delivery']))
+                                        and d.get('base') == base))
     merge = {k: d.get(k, 'unavailable') for k in ('ci', 'approval', 'conflicts_clear', 'protection')}
     complete = dict(merged=passed(d.get('state') == 'MERGED' and d.get('merge_commit')),
                     post_merge=d.get('post_merge', 'unavailable'))
@@ -258,7 +279,7 @@ def move(t, target, reason, tasks, cfg, checks):
                            and (t['delivery'] or {}).get('merged_by') in policy['mergers'])
     owner_path = merged_by_owner and (target == 'merged' or (old == 'merged' and counts(t)['owner-merge']))
     if old == 'blocked':
-        prior = next((x['action'][6:] for x in reversed(t['history']) if x['action'].startswith('pause:')), None)
+        prior = stage(t)
         require(prior, 'missing pause history')
         allowed = {prior} | ({'merged'} if merged_by_owner and prior in PR else set())
     elif merged_by_owner and old in PR:
@@ -289,7 +310,10 @@ def move(t, target, reason, tasks, cfg, checks):
             if target == 'reviewing':
                 enforce({k: checks['implementation'][k] for k in ('revision_verified', 'applicable_checks_passed')})
             if target in ('delivered', 'awaiting_merge', 'merged', 'completed'):
-                enforce(checks['implementation'])
+                # The checkout gates passed for the verified revision at delivery. They cannot describe a rewritten head,
+                # so the owner's approval of that exact SHA stands in for them; `gates` still reports them as they are.
+                skip = CHECKOUT if rewritten(t, cfg, t['delivery']) else set()
+                enforce({k: v for k, v in checks['implementation'].items() if k not in skip})
                 if cfg['delivery']['local_only']:
                     require(target == 'completed', 'local-only workflow')
                 else:

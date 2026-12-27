@@ -2,6 +2,12 @@
 
 Before 1.0, minor releases may require changes to a project's `.factory/`; patch releases never do.
 
+## [0.2.1]
+
+- Fix: a task whose branch was rewritten after verification and then merged by the owner no longer stays stuck, holding a pull request slot. The owner can approve the exact merged head in `delivery.accept_rewritten_heads`; the factory records the merge as a `rewritten-head` event and keeps the original evidence unchanged. See "A merged head that differs" in the operator reference.
+
+No project change is needed, and nothing changes unless the setting is used. Releases before 0.2.1 reject a config that contains it, so raise `requires` to `>=0.2.1,<0.3.0` when you add it.
+
 ## [0.2.0]
 
 - Optional dashboard: `/factory dashboard` in Pi, `/factory:dashboard` in Claude Code. A read-only local page showing progress, checks, reviews and blockers as agents work.

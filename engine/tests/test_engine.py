@@ -286,3 +286,107 @@ class FactoryTest(unittest.TestCase):
         pr.update(post_merge='passed')
         self.cmd('sync', self.key)
         self.move('completed')
+
+    def rebased(self, github):
+        """A delivered task, paused, whose branch the owner rebased onto a newer base and then merged."""
+        self.cfg['delivery'].update(local_only=False, base_branch='trunk',
+                                    owner_merge={'mergers': ['owner'], 'required_checks': ['unit', 'added-later']})
+        self.cfg['execution']['max_open_pull_requests'] = 1
+        self.configure()
+        self.git('update-ref', 'refs/remotes/origin/trunk', 'HEAD')
+        self.start()
+        self.commit('docs: update the example')
+        self.finish_review()
+        old = self.git('rev-parse', 'HEAD')
+        pr = dict(url='https://example.invalid/pull/1', branch='factory/docs/' + self.key, base='trunk', head=old,
+                  state='OPEN', ci='failed', approval='unavailable', protection='unavailable', conflicts_clear='passed',
+                  merge_commit=None, merged_by=None, post_merge='unavailable', source='mock')
+        github.side_effect = lambda *args: dict(pr)
+        self.cmd('sync', self.key)
+        self.move('delivered')
+        self.move('awaiting_review')
+        self.move('blocked')
+        (self.primary / 'ci.yml').write_text('new workflow')  # outside the task's scope
+        self.git_from_primary('add', 'ci.yml')
+        self.git_from_primary('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                              '-c', 'commit.gpgsign=false', 'commit', '-qm', 'ci: add workflow')
+        self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false',
+                 'rebase', '-q', 'main')
+        new = self.git('rev-parse', 'HEAD')
+        self.assertNotEqual(old, new)
+        pr.update(head=new, state='MERGED', merge_commit='f' * 40, merged_by='owner', conflicts_clear='unavailable')
+        return pr, old, new
+
+    def approve(self, sha):
+        self.cfg['delivery']['accept_rewritten_heads'] = {self.key: sha}
+        self.configure()
+
+    def refused(self, message='stale or unrelated PR'):
+        before = (self.home / 'work/ledger.json').read_bytes()
+        for command in (('sync', self.key), ('transition', self.key, 'merged', 'owner says so')):
+            with self.assertRaisesRegex(ValueError, message):
+                self.cmd(*command)
+        self.assertEqual((self.home / 'work/ledger.json').read_bytes(), before)
+
+    @patch('delivery.github')
+    def test_rewritten_head_is_refused_without_matching_approval(self, github):
+        pr, old, new = self.rebased(github)
+        self.refused()
+        for sha in ('0' * 40, old):
+            self.approve(sha)
+            self.refused()
+        self.approve(new)
+        for changes, message in [(dict(url='https://example.invalid/pull/2'), 'changed PR identity'),
+                                 (dict(branch='factory/docs/other'), 'stale'), (dict(base='other'), 'stale'),
+                                 (dict(merged_by='someone-else'), 'stale'), (dict(merged_by=None), 'stale'),
+                                 (dict(state='OPEN', merge_commit=None, merged_by=None), 'stale'),
+                                 (dict(state='CLOSED', merge_commit=None, merged_by=None), 'stale'),
+                                 (dict(merge_commit=None), 'stale')]:
+            with self.subTest(changes=changes), patch.dict(pr, changes):
+                self.refused(message)
+
+    @patch('delivery.github')
+    def test_rewritten_head_reaches_closed_and_frees_capacity(self, github):
+        pr, old, new = self.rebased(github)
+        self.ready(id='second', objective='second objective', repository='.factory/work/second')
+        self.assertIn('PR limit', self.cmd('next')['excluded']['second'])
+        before = self.cmd('validate', self.key)['task']
+        self.approve(new)
+        self.cmd('sync', self.key)
+        # Recording the merge frees the slot, before any final state.
+        self.assertEqual(self.cmd('next')['next'], 'second')
+        self.cmd('sync', self.key)
+        self.move('merged')
+        with self.assertRaisesRegex(ValueError, 'post_merge'):
+            self.move('completed')
+        with self.assertRaisesRegex(ValueError, 'close_unverifiable'):
+            self.move('closed')
+        self.cfg['delivery']['close_unverifiable'] = [self.key]
+        self.configure()
+        for state in ('pending', 'failed'):
+            with self.subTest(post_merge=state), patch.dict(pr, post_merge=state):
+                for target in ('completed', 'closed'):
+                    with self.assertRaisesRegex(ValueError, 'post.merge'):
+                        self.move(target)
+        self.move('closed')
+        after = self.cmd('validate', self.key)['task']
+        self.assertEqual((after['status'], after['revision'], after['delivery']['head']), ('closed', old, new))
+        for field in ('revision', 'results', 'report'):
+            self.assertEqual(after[field], before[field])
+        self.assertEqual(after['history'][:len(before['history'])], before['history'])
+        events = [json.loads(e['reason']) for e in after['history'] if e['action'] == 'rewritten-head']
+        self.assertEqual(events, [dict(old_head=old, new_head=new, merge_commit='f' * 40, merged_by='owner')])
+
+    @patch('delivery.github')
+    def test_rewritten_head_completes_and_cannot_change_again(self, github):
+        pr, _, new = self.rebased(github)
+        self.approve(new)
+        self.move('merged')  # reconciles by itself
+        with patch.dict(pr, head='9' * 40):
+            self.approve('9' * 40)
+            with self.assertRaisesRegex(ValueError, 'merge revision changed'):
+                self.cmd('sync', self.key)
+        self.approve(new)
+        pr.update(post_merge='passed')
+        self.move('completed')
+        self.assertEqual(self.cmd('metrics')['completed'], 1)

@@ -319,6 +319,95 @@ class LifecycleTest(unittest.TestCase):
         self.t.update(status='awaiting_review', history=[])
         self.denied('merged', 'invalid transition')
 
+    def rewritten_ready(self):
+        self.owner_ready()
+        self.pr['head'] = 'c' * 40
+        self.cfg['delivery']['accept_rewritten_heads'] = {'fix': 'c' * 40}
+        # The checkout follows the rebase: other commits, and paths brought in by the newer base.
+        self.snap.update(head='c' * 40, revision='c' * 40, paths=['ci.yml', 'src/parser.py'], invalid_commits=['e' * 40])
+
+    def test_rewritten_head_needs_exact_owner_approval(self):
+        self.rewritten_ready()
+        self.t['status'] = 'awaiting_review'
+        for approvals in (None, {}, {'fix': 'd' * 40}, {'other': 'c' * 40}):
+            with self.subTest(approvals=approvals):
+                delivery_cfg = {k: v for k, v in self.cfg['delivery'].items() if k != 'accept_rewritten_heads'}
+                if approvals is not None:
+                    delivery_cfg['accept_rewritten_heads'] = approvals
+                with patch.dict(self.cfg, delivery=delivery_cfg):
+                    self.denied('merged', 'gates not passed')
+        for field, value in [('merged_by', 'some-bot'), ('merged_by', None), ('state', 'OPEN'), ('state', 'CLOSED'),
+                             ('merge_commit', None)]:
+            with self.subTest(field=field, value=value), patch.dict(self.pr, {field: value}):
+                self.denied('merged', 'invalid transition')
+        for field, value in [('base', 'other'), ('branch', 'other')]:
+            with self.subTest(field=field), patch.dict(self.pr, {field: value}):
+                self.denied('merged', 'pull_request')
+        for change in ({'owner_merge': None}, {'provider': 'manual'}):
+            with self.subTest(change=change), patch.dict(self.cfg['delivery'], change):
+                self.denied('merged', 'invalid transition')
+
+    def test_rewritten_head_does_not_borrow_old_proof(self):
+        self.rewritten_ready()
+        self.t['status'] = 'awaiting_review'
+        # Gates still say the merged head was not the one verified.
+        core = rules.gates(self.t, self.cfg, self.snap, 'main')['implementation']
+        self.assertEqual({k for k, v in core.items() if v != 'passed'}, rules.CHECKOUT)
+        # Recorded checks, reviews and findings of the verified revision are still required.
+        with patch.dict(self.t['results'][0], {'exit': 1}):
+            self.denied('merged', 'applicable_checks_passed')
+        with patch.dict(self.report, {'reviews': {}}):
+            self.denied('merged', 'required_reviews_completed')
+        proof = deepcopy({k: self.t[k] for k in ('revision', 'results', 'report')})
+        self.move('merged')
+        self.assertEqual({k: self.t[k] for k in proof}, proof)
+
+    def test_rewritten_head_applies_only_after_delivery(self):
+        self.rewritten_ready()
+        for status in ('reviewing', 'active', 'verifying'):
+            self.t.update(status=status, history=[])
+            self.assertFalse(rules.rewritten(self.t, self.cfg, self.pr))
+            self.move('blocked')
+            self.assertFalse(rules.rewritten(self.t, self.cfg, self.pr))
+            self.denied('merged', 'invalid transition')
+        for status in ('delivered', 'awaiting_review', 'awaiting_merge'):
+            with self.subTest(status=status):
+                self.t.update(status=status, history=[])
+                self.move('blocked')
+                self.move('merged')
+
+    def test_rewritten_head_keeps_final_state_rules(self):
+        self.rewritten_ready()
+        self.cfg['delivery']['close_unverifiable'] = ['fix']
+        for post, completes, closes in [('passed', True, False), ('unavailable', False, True),
+                                        ('pending', False, False), ('failed', False, False)]:
+            for target, allowed in [('completed', completes), ('closed', closes)]:
+                with self.subTest(post_merge=post, target=target):
+                    self.t.update(status='awaiting_review', history=[])
+                    self.pr['post_merge'] = post
+                    self.move('merged')
+                    if allowed:
+                        self.move(target)
+                        self.assertEqual(self.t['status'], target)
+                    else:
+                        self.denied(target, 'post.merge')
+        self.t.update(status='merged', history=[])
+        self.pr['post_merge'] = 'unavailable'
+        self.cfg['delivery']['close_unverifiable'] = []
+        self.denied('closed', 'close_unverifiable')
+
+    def test_rewritten_head_setting_is_optional_and_strict(self):
+        old = deepcopy(self.cfg)
+        del old['delivery']['accept_rewritten_heads']
+        rules.configuration(old)
+        for value in ({}, {'fix': 'c' * 40}):
+            self.cfg['delivery']['accept_rewritten_heads'] = value
+            rules.configuration(self.cfg)
+        for value in ({'fix': 'c' * 7}, {'fix': 'C' * 40}, {'Bad ID': 'c' * 40}, {'fix': None}, ['fix'], None):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                self.cfg['delivery']['accept_rewritten_heads'] = value
+                rules.configuration(self.cfg)
+
     def test_delivery_checks_scope_and_pr_identity(self):
         for field, value in [('head', 'c' * 40), ('branch', 'other'), ('base', 'other'), ('state', 'CLOSED')]:
             with self.subTest(field=field), patch.dict(self.pr, {field: value}):

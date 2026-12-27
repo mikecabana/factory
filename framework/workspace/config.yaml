@@ -21,6 +21,7 @@
     "owner_merge": null,
     "owner_authorization": null,
     "close_unverifiable": [],
+    "accept_rewritten_heads": {},
     "merge_categories": [],
     "permissions": {
       "create_branch": true,

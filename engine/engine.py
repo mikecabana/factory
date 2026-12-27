@@ -11,7 +11,7 @@ import tempfile
 import delivery
 from discovery import discover
 from rules import (ACTIVE, DONE, FINAL, PR, SCHEMAS, configuration, enforce, event, gates, load, metrics, owner_merge,
-                   move, require, reviews, selection, spend, validate, validate_tasks, validator)
+                   move, require, reviews, rewritten, selection, spend, validate, validate_tasks, validator)
 from workspace import VERSION, canonical_home, common_dir, compatible
 
 
@@ -102,21 +102,27 @@ def recovery(root, t, cfg, remote):
     return result
 
 
-def reconcile(t, repo, base, manual=None, policy=None):
+def reconcile(t, repo, base, cfg, manual=None):
     prior = t['delivery']
     record = validate('delivery', manual if manual is not None else
-                      delivery.github(repo, t['branch'], prior['url'] if prior else None, policy))
-    require(record['branch'] == t['branch'] and record['head'] == t['revision'] and record['base'] == base, 'stale or unrelated PR')
+                      delivery.github(repo, t['branch'], prior['url'] if prior else None, owner_merge(cfg)))
+    # A different head needs a recorded PR and the owner's approval of that exact merged SHA.
+    accepted = bool(prior) and rewritten(t, cfg, record)
+    require(record['branch'] == t['branch'] and (record['head'] == t['revision'] or accepted) and record['base'] == base,
+            'stale or unrelated PR')
     require(not prior or prior['url'] == record['url'], 'changed PR identity')
     require((record['state'] == 'MERGED') == bool(record['merge_commit']), 'merge proof mismatch')
     if prior and prior['state'] == 'MERGED':
-        require(record['merge_commit'] == prior['merge_commit'], 'merge revision changed')
+        require(record['merge_commit'] == prior['merge_commit'] and record['head'] == prior['head'], 'merge revision changed')
     if record['state'] == 'MERGED' and prior and prior['head'] == record['head'] and t['status'] in ('awaiting_merge', 'merged'):
         # GitHub no longer computes mergeability after merge. Retain observed readiness for this exact head.
         record = dict(record)
         for field in ('approval', 'conflicts_clear', 'protection', 'ci'):
             if record[field] == 'unavailable' and prior[field] == 'passed':
                 record[field] = 'passed'
+    if accepted and record['head'] != prior['head']:
+        event(t, 'rewritten-head', json.dumps(dict(old_head=prior['head'], new_head=record['head'],
+                                                   merge_commit=record['merge_commit'], merged_by=record['merged_by'])))
     if record != prior:
         event(t, 'observe', json.dumps(record, sort_keys=True))
         t['delivery'] = record
@@ -207,7 +213,7 @@ def dispatch(root, db, cfg, command, args, checkpoint, unlocked):
             require(snap['branch'] == t['branch'], 'restore claimed branch')
             if (target in ('delivered', 'awaiting_merge', 'merged', 'completed', 'closed') and t['delivery']
                     and cfg['delivery']['provider'] != 'manual'):
-                reconcile(t, repo, base, policy=owner_merge(cfg))
+                reconcile(t, repo, base, cfg)
                 checkpoint()
                 checks = gates(t, cfg, snap, base)
             if target == 'awaiting_merge':
@@ -259,7 +265,7 @@ def dispatch(root, db, cfg, command, args, checkpoint, unlocked):
         require(t['status'] in PR | {'reviewing', 'merged', 'blocked'} and not cfg['delivery']['local_only'], 'not a PR task')
         manual = cfg['delivery']['provider'] == 'manual'
         require(manual == (command == 'observe'), 'use sync for GitHub; observe only for manual providers')
-        return reconcile(t, repo, base, read_input(params[0]) if manual else None, owner_merge(cfg))
+        return reconcile(t, repo, base, cfg, read_input(params[0]) if manual else None)
     if command == 'permit':
         op = params[0]
         d = cfg['delivery']
